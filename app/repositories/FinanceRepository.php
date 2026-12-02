@@ -9,7 +9,8 @@ final class FinanceRepository
 
     private function query(string $sql, array $params = []): PDOStatement
     {
-        $q = $this->db->prepare($sql);
+        // Cada comando deste método é executado uma única vez.
+        $q = $this->db->prepare($sql, [PDO::PGSQL_ATTR_DISABLE_PREPARES => true]);
         $q->execute([$this->owner, ...$params]);
         return $q;
     }
@@ -278,16 +279,26 @@ final class FinanceRepository
 
     public function balances(?int $account): array
     {
-        $extra = $account ? ' AND id=?' : '';
-        $byAccount = $account ? ' AND t.account_id=?' : '';
-        $params = $account ? [$account] : [];
-        $opening = $this->query('SELECT COALESCE(SUM(opening_cents),0) FROM finance_accounts WHERE user_id=?'.$extra,$params)->fetchColumn();
-        $net = $this->query("SELECT COALESCE(SUM(CASE WHEN t.kind='entrada' THEN t.amount_cents ELSE -t.amount_cents END),0)
-            FROM finance_entries t WHERE t.user_id=? AND t.reversed_at IS NULL".$byAccount,$params)->fetchColumn();
-        $reserved = $this->query('SELECT COALESCE(SUM(r.amount_cents),0) FROM finance_reserves r
-            JOIN finance_entries t ON t.user_id=r.user_id AND t.id=r.entry_id
-            WHERE t.user_id=? AND t.reversed_at IS NULL AND r.released_at IS NULL'.$byAccount,$params)->fetchColumn();
-        return [(int) $opening + (int) $net,(int) $reserved];
+        $row = $this->query("WITH scope AS (SELECT CAST(? AS BIGINT) AS owner_id, CAST(? AS BIGINT) AS account_id),
+            opening AS (
+                SELECT COALESCE(SUM(a.opening_cents),0) AS cents
+                FROM finance_accounts a CROSS JOIN scope s
+                WHERE a.user_id=s.owner_id AND (s.account_id IS NULL OR a.id=s.account_id)
+            ), active_entries AS (
+                SELECT t.user_id,t.id,t.kind,t.amount_cents
+                FROM finance_entries t CROSS JOIN scope s
+                WHERE t.user_id=s.owner_id AND t.reversed_at IS NULL
+                  AND (s.account_id IS NULL OR t.account_id=s.account_id)
+            )
+            SELECT (SELECT cents FROM opening) + COALESCE((
+                SELECT SUM(CASE WHEN kind='entrada' THEN amount_cents ELSE -amount_cents END)
+                FROM active_entries
+            ),0) AS balance, COALESCE((
+                SELECT SUM(r.amount_cents) FROM finance_reserves r
+                JOIN active_entries t ON t.user_id=r.user_id AND t.id=r.entry_id
+                WHERE r.released_at IS NULL
+            ),0) AS reserved", [$account])->fetch();
+        return [(int) $row['balance'], (int) $row['reserved']];
     }
 
     public function chart(array $f, string $group): array
