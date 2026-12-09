@@ -1,15 +1,6 @@
 <?php
 ob_start(); ?>
 
-<nav aria-label="Ajuda">
-    <p>
-        <a href="?p=painel">Voltar ao painel</a>
-        <a href="?p=suporte">Fale conosco</a>
-        <a href="?p=faq">Perguntas frequentes</a>
-        <a href="?p=sobre">Sobre</a>
-    </p>
-</nav>
-
 <?php if ($p === 'suporte'): ?>
 
 <h2>Fale conosco</h2>
@@ -217,7 +208,7 @@ ob_start(); ?>
         O MVP proposto utiliza reservas virtuais para
         planejamento; elas não bloqueiam ou transferem
         dinheiro e não quitam tributos.
-        O valor disponível será uma estimativa,
+        O valor disponível é uma estimativa,
         não uma apuração de lucro ou tributos.
     </p>
 </details>
@@ -241,13 +232,13 @@ ob_start(); ?>
     <dd>Fluxon Analytics — Tesoureiro Digital</dd>
 
     <dt><strong>Versão desta entrega</strong></dt>
-    <dd>0.3.0 acadêmica — Perfil, Segurança e Suporte</dd>
+    <dd>0.4.0 acadêmica — Módulo financeiro da Fase 3</dd>
 
     <dt><strong>Finalidade</strong></dt>
     <dd>
         Apoiar a organização financeira de autônomos
         e pequenos negócios. Esta entrega oferece
-        acesso, perfil e configurações iniciais.
+        acesso, perfil, contas simuladas, movimentações, reservas, painel e relatórios PDF/XLSX.
     </dd>
 
     <dt>
@@ -269,7 +260,7 @@ ob_start(); ?>
 
     <dt><strong>Distribuição</strong></dt>
     <dd>
-        Aplicação Web acadêmica em PHP e MySQL,
+        Aplicação Web acadêmica em PHP e PostgreSQL (Supabase),
         executada em servidor compatível.
         Não é um aplicativo distribuído por loja.
     </dd>
@@ -298,10 +289,5 @@ ob_start(); ?>
 <?php endif; ?>
 
 <?php
-$titles = [
-    'suporte' => 'Ajuda e suporte',
-    'faq' => 'Perguntas frequentes',
-    'sobre' => 'Sobre o sistema',
-];
-
-card($titles[$p] ?? 'Ajuda e suporte', ob_get_clean());
+$pageContent = ob_get_clean();
+require __DIR__ . '/account_page.php';
